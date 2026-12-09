@@ -58,6 +58,11 @@ describe('renderSnapshot', () => {
     expect(s).toContain('Next filing: **Q3 2026**, due 2026-10-20');
     expect(s).toContain('| IRPF Q2 | 1/3 | €800 | €1,600 |');
   });
+  it('estimates the yearly tax and net revenue', () => {
+    expect(s).toContain('### Estimated net revenue (EUR, rough)');
+    expect(s).toContain('| 2026 (Jan–Oct so far) | €5,000.00 | €0.00 | €0.00 | €0.00 | €5,000.00 |');
+    expect(s).toContain('Social Security cuota is not set in Settings');
+  });
   it('includes money today and the plan', () => {
     expect(s).toContain('Total: **€2,493**');
     expect(s).toContain('per buy');

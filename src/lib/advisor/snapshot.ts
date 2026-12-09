@@ -2,6 +2,7 @@ import { byClient, byCountry, byService, paymentDelay, revenueByMonth, revenueEn
 import { delayLabel, money, percent, signedPercent } from '@/lib/dashboard/format';
 import { EXPENSE_CATEGORIES, expenseBreakdown, incomeByCurrency, transfers } from '@/lib/dashboard/household';
 import { periodMonths, type DisplayCurrency } from '@/lib/dashboard/period';
+import { estimateYear } from '@/lib/dashboard/netRevenue';
 import { instalmentsInProgress, nextFiling, taxQuarters } from '@/lib/dashboard/tax';
 import type { Google } from '@/lib/google/client';
 import { domicileOf } from '@/lib/invest/domicile';
@@ -85,9 +86,27 @@ export function renderTax(d: FinanceData, today: string, year: number): string {
   body.push(['Total', '', '', eurCents(t.total.base), eurCents(t.total.vat), eurCents(t.total.irpf), eurCents(t.total.withholding)]);
   return [
     `### Tax quarters ${year} (EUR)`,
-    'Base = invoiced subtotals; VAT = charged on invoices (Modelo 303); IRPF = withheld by Spanish clients (credited in Modelo 130); withholding = tax withheld abroad (double-taxation credit). Business expenses are not tracked, so no net profit.',
+    'Base = invoiced subtotals; VAT = charged on invoices (Modelo 303); IRPF = withheld by Spanish clients (credited in Modelo 130); withholding = tax withheld abroad (double-taxation credit). Business expenses are not tracked per invoice; see the rough yearly estimate above.',
     table(['Quarter', 'Due', 'Status', 'Base', 'VAT charged', 'IRPF withheld', 'Foreign withholding'], body),
     t.skipped ? `${t.skipped} invoice(s) of ${year} have no readable subtotal and are left out.` : '',
+  ].filter(Boolean).join('\n');
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function renderNetRevenue(d: FinanceData, today: string): string {
+  const year = Number(today.slice(0, 4));
+  const body = [year, year - 1].map((y) => {
+    const e = estimateYear(d.rows, y, today, d.fx, d.settings);
+    const label = e.partial ? `${y} (Jan–${MONTHS[e.months - 1]} so far)` : String(y);
+    return [label, eurCents(e.revenue), eurCents(e.socialSecurity), eurCents(e.irpf), eurCents(e.tax), eurCents(e.net)];
+  });
+  const s = d.settings;
+  return [
+    '### Estimated net revenue (EUR, rough)',
+    `Revenue = invoice subtotals (no VAT). Tax = Social Security (${eur(s.socialSecurityMonthly)}/month from Settings) + IRPF on the state and Catalonia scales, after ${eur(s.expensesPerYear)}/year of business expenses (from Settings, prorated), the 7% hard-to-justify allowance and the personal minimum; single, no other income. IRPF withheld by clients or abroad is an advance on it, not extra. Net revenue = revenue − tax (expenses not subtracted).`,
+    s.socialSecurityMonthly === 0 ? 'Social Security cuota is not set in Settings, so it counts as 0.' : '',
+    table(['Year', 'Revenue', 'Social Security', 'IRPF', 'Total tax', 'Net revenue'], body),
   ].filter(Boolean).join('\n');
 }
 
@@ -97,6 +116,8 @@ export function renderTaxSection(d: FinanceData, today: string): string {
   const out = [
     '## Tax (Spain: autónomo, quarterly Modelo 303 VAT and 130 IRPF)',
     `- Next filing: **Q${next.q} ${next.year}**, due ${next.due}${next.status === 'so-far' ? ' (quarter still running, figures so far)' : ''}: base ${eurCents(next.base)}, VAT ${eurCents(next.vat)}, IRPF withheld ${eurCents(next.irpf)}`,
+    '',
+    renderNetRevenue(d, today),
     '',
     renderTax(d, today, year),
     '',
@@ -228,8 +249,8 @@ export function renderInvoices(d: FinanceData, today: string, f: InvoiceFilter =
 }
 
 const NOT_COVERED = [
-  'Business expenses and deductible costs (so no net profit or exact Modelo 130 / annual IRPF figure)',
-  'Social security (cuota de autónomo) other than as a shared-account expense line',
+  'Individual business expenses and deductible costs (the yearly tax estimate uses one expenses figure from Settings, so it is rough, not an exact Modelo 130 / annual IRPF figure)',
+  'The actual Social Security paid (the estimate uses the monthly cuota from Settings)',
   'Bank balances other than IBKR cash and the Livret Bleu; pensions; debts or mortgages; property',
   'Income that is not invoiced through this app',
 ];
