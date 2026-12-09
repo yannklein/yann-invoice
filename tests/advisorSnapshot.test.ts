@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FinanceData } from '@/lib/advisor/load';
 import { renderHousehold, renderInvoices, renderSnapshot, renderTax, table } from '@/lib/advisor/snapshot';
+import { DEFAULT_SETTINGS } from '@/lib/invoice/types';
 import { DEFAULT_BENCHMARKS, DEFAULT_PLAN, DEFAULT_SLOTS, DEFAULT_SYMBOLS } from '@/lib/invest/defaults';
 import type { PriceSeries } from '@/lib/invest/prices';
 import type { Portfolio, Trade } from '@/lib/invest/types';
@@ -33,7 +34,7 @@ const p: Portfolio = {
 const series = (yahoo: string, close: number): PriceSeries => ({ yahoo, currency: 'EUR', points: [{ date: '2026-10-15', close, adj: close }] });
 const prices = { 'IWRD.AS': series('IWRD.AS', 93), 'IMEU.AS': series('IMEU.AS', 40), 'CSBGE3.SW': series('CSBGE3.SW', 116.3) };
 const data: FinanceData = {
-  rows, failed: 0, settings: { irpfRate: 0.07, defaultTerms: 'Due upon receipt' }, shared, fx: FX,
+  rows, failed: 0, settings: DEFAULT_SETTINGS, shared, fx: FX,
   invest: { p, v: buildView(p, prices, {}, TODAY, null) },
 };
 

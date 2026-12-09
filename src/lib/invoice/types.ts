@@ -49,6 +49,8 @@ export interface InvoiceDraft {
 export interface Settings {
   irpfRate: number;
   defaultTerms: string;
+  expensesPerYear: number; // EUR, business expenses used for the tax estimate
+  socialSecurityMonthly: number; // EUR, RETA cuota
 }
 
-export const DEFAULT_SETTINGS: Settings = { irpfRate: 0.07, defaultTerms: 'Due upon receipt' };
+export const DEFAULT_SETTINGS: Settings = { irpfRate: 0.07, defaultTerms: 'Due upon receipt', expensesPerYear: 2000, socialSecurityMonthly: 0 };

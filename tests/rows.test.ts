@@ -17,10 +17,13 @@ describe('index rows', () => {
 });
 
 describe('settings values', () => {
+  const D = { expensesPerYear: 2000, socialSecurityMonthly: 0 };
   it('parses with defaults', () => {
-    expect(settingsFromValues([['irpfRate', '0.15'], ['defaultTerms', 'Net 30']])).toEqual({ irpfRate: 0.15, defaultTerms: 'Net 30' });
-    expect(settingsFromValues([['irpfRate', '']])).toEqual({ irpfRate: 0.07, defaultTerms: 'Due upon receipt' });
-    expect(settingsFromValues(settingsToValues({ irpfRate: 0.07, defaultTerms: 'X' }))).toEqual({ irpfRate: 0.07, defaultTerms: 'X' });
+    expect(settingsFromValues([['irpfRate', '0.15'], ['defaultTerms', 'Net 30']])).toEqual({ irpfRate: 0.15, defaultTerms: 'Net 30', ...D });
+    expect(settingsFromValues([['irpfRate', '']])).toEqual({ irpfRate: 0.07, defaultTerms: 'Due upon receipt', ...D });
+    expect(settingsFromValues([['expensesPerYear', '1500'], ['socialSecurityMonthly', '310.5']])).toMatchObject({ expensesPerYear: 1500, socialSecurityMonthly: 310.5 });
+    const all = { irpfRate: 0.07, defaultTerms: 'X', expensesPerYear: 1200, socialSecurityMonthly: 294 };
+    expect(settingsFromValues(settingsToValues(all))).toEqual(all);
   });
 });
 
@@ -78,11 +81,19 @@ describe('upsertRow', () => {
 });
 
 describe('settingsFromForm', () => {
+  const f = (irpfPercent: string, defaultTerms: string, expensesPerYear = '2000', socialSecurityMonthly = '0') =>
+    settingsFromForm({ irpfPercent, defaultTerms, expensesPerYear, socialSecurityMonthly });
   it('converts a percent and rejects empty or out-of-range input', () => {
-    expect(settingsFromForm('7', 'Due upon receipt')).toEqual({ irpfRate: 0.07, defaultTerms: 'Due upon receipt' });
-    expect(settingsFromForm('15', ' Net 30 ')).toEqual({ irpfRate: 0.15, defaultTerms: 'Net 30' });
-    expect(settingsFromForm('', 'x')).toBeNull();
-    expect(settingsFromForm('-1', 'x')).toBeNull();
-    expect(settingsFromForm('7', ' ')).toBeNull();
+    expect(f('7', 'Due upon receipt')).toEqual({ irpfRate: 0.07, defaultTerms: 'Due upon receipt', expensesPerYear: 2000, socialSecurityMonthly: 0 });
+    expect(f('15', ' Net 30 ')).toMatchObject({ irpfRate: 0.15, defaultTerms: 'Net 30' });
+    expect(f('', 'x')).toBeNull();
+    expect(f('-1', 'x')).toBeNull();
+    expect(f('7', ' ')).toBeNull();
+  });
+  it('reads expenses and the Social Security cuota in euros', () => {
+    expect(f('7', 'X', '2000', '310.5')).toMatchObject({ expensesPerYear: 2000, socialSecurityMonthly: 310.5 });
+    expect(f('7', 'X', ' ', '')).toMatchObject({ expensesPerYear: 0, socialSecurityMonthly: 0 });
+    expect(f('7', 'X', '-1', '0')).toBeNull();
+    expect(f('7', 'X', '0', 'abc')).toBeNull();
   });
 });

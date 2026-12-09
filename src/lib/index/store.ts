@@ -36,7 +36,7 @@ export async function readSettings(sheets: sheets_v4.Sheets, indexId: string): P
 export async function writeSettings(sheets: sheets_v4.Sheets, indexId: string, s: Settings): Promise<void> {
   await sheets.spreadsheets.values.update({
     spreadsheetId: indexId,
-    range: 'Settings!A2:B3',
+    range: 'Settings!A2:B5',
     valueInputOption: 'RAW',
     requestBody: { values: settingsToValues(s) },
   });
