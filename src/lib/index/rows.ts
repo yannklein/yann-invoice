@@ -20,27 +20,55 @@ export function valuesToRow(v: unknown[]): IndexRow | null {
   }
 }
 
+/** A non-negative amount; empty → `empty`; unusable → NaN. */
+function amount(raw: string | undefined, empty: number): number {
+  const t = (raw ?? '').trim();
+  if (!t) return empty;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
 export function settingsFromValues(values: unknown[][]): Settings {
   const m = new Map(values.map((v) => [String(v[0] ?? ''), String(v[1] ?? '').trim()]));
   const irpfRaw = m.get('irpfRate');
   const irpf = irpfRaw ? Number(irpfRaw) : NaN;
+  const orDefault = (key: 'expensesPerYear' | 'socialSecurityMonthly') => {
+    const n = amount(m.get(key), DEFAULT_SETTINGS[key]);
+    return Number.isNaN(n) ? DEFAULT_SETTINGS[key] : n;
+  };
   return {
     irpfRate: Number.isFinite(irpf) ? irpf : DEFAULT_SETTINGS.irpfRate,
     defaultTerms: m.get('defaultTerms') || DEFAULT_SETTINGS.defaultTerms,
+    expensesPerYear: orDefault('expensesPerYear'),
+    socialSecurityMonthly: orDefault('socialSecurityMonthly'),
   };
 }
 
-/** Settings form input (IRPF as a percent). Returns null when the input is unusable. */
-export function settingsFromForm(irpfPercent: string, defaultTerms: string): Settings | null {
-  const raw = irpfPercent.trim();
+export interface SettingsForm {
+  irpfPercent: string;
+  defaultTerms: string;
+  expensesPerYear: string;
+  socialSecurityMonthly: string;
+}
+
+/** Settings form input (IRPF as a percent, amounts in EUR). Returns null when the input is unusable. */
+export function settingsFromForm(f: SettingsForm): Settings | null {
+  const raw = f.irpfPercent.trim();
   const pct = raw ? Number(raw) : NaN;
-  const terms = defaultTerms.trim();
-  if (!Number.isFinite(pct) || pct < 0 || pct > 50 || !terms) return null;
-  return { irpfRate: Math.round(pct * 1e4) / 1e6, defaultTerms: terms };
+  const terms = f.defaultTerms.trim();
+  const expensesPerYear = amount(f.expensesPerYear, 0);
+  const socialSecurityMonthly = amount(f.socialSecurityMonthly, 0);
+  if (!Number.isFinite(pct) || pct < 0 || pct > 50 || !terms || Number.isNaN(expensesPerYear) || Number.isNaN(socialSecurityMonthly)) return null;
+  return { irpfRate: Math.round(pct * 1e4) / 1e6, defaultTerms: terms, expensesPerYear, socialSecurityMonthly };
 }
 
 export function settingsToValues(s: Settings): string[][] {
-  return [['irpfRate', String(s.irpfRate)], ['defaultTerms', s.defaultTerms]];
+  return [
+    ['irpfRate', String(s.irpfRate)],
+    ['defaultTerms', s.defaultTerms],
+    ['expensesPerYear', String(s.expensesPerYear)],
+    ['socialSecurityMonthly', String(s.socialSecurityMonthly)],
+  ];
 }
 
 export interface DriveInvoiceFile {

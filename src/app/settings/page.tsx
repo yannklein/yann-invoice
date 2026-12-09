@@ -43,6 +43,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Input id="irpfPercent" name="irpfPercent" type="number" step="0.01" defaultValue={+(settings.irpfRate * 100).toFixed(2)} />
             <Label htmlFor="defaultTerms">Default terms (new clients)</Label>
             <Input id="defaultTerms" name="defaultTerms" defaultValue={settings.defaultTerms} />
+            <Label htmlFor="expensesPerYear">Business expenses per year (€)</Label>
+            <Input id="expensesPerYear" name="expensesPerYear" type="number" min="0" step="0.01" defaultValue={settings.expensesPerYear} />
+            <Label htmlFor="socialSecurityMonthly">Social Security cuota per month (€)</Label>
+            <Input id="socialSecurityMonthly" name="socialSecurityMonthly" type="number" min="0" step="0.01" defaultValue={settings.socialSecurityMonthly} />
+            <p className="text-xs text-foreground/50">Used for the dashboard&apos;s tax and net revenue estimate.</p>
             <Button type="submit" className="w-fit">Save</Button>
           </form>
         </CardContent>

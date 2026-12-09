@@ -21,7 +21,13 @@ export async function runSetupAction() {
 export async function saveSettingsAction(formData: FormData) {
   const g = await getGoogle();
   const ids = await requireIds(g);
-  const settings = settingsFromForm(String(formData.get('irpfPercent') ?? ''), String(formData.get('defaultTerms') ?? ''));
+  const field = (k: string) => String(formData.get(k) ?? '');
+  const settings = settingsFromForm({
+    irpfPercent: field('irpfPercent'),
+    defaultTerms: field('defaultTerms'),
+    expensesPerYear: field('expensesPerYear'),
+    socialSecurityMonthly: field('socialSecurityMonthly'),
+  });
   if (!settings) return;
   await writeSettings(g.sheets, ids.indexId, settings);
   revalidatePath('/settings');

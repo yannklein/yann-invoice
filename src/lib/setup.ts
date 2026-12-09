@@ -57,7 +57,7 @@ export async function runSetup(g: Google): Promise<AppIds> {
         valueInputOption: 'RAW',
         data: [
           { range: 'Invoices!A1:J1', values: [INDEX_HEADER] },
-          { range: 'Settings!A1:B3', values: [['key', 'value'], ...settingsToValues(DEFAULT_SETTINGS)] },
+          { range: 'Settings!A1:B5', values: [['key', 'value'], ...settingsToValues(DEFAULT_SETTINGS)] },
         ],
       },
     });

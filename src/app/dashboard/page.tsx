@@ -3,13 +3,14 @@ import { SyncWarning } from '@/components/SyncWarning';
 import { byClient, revenueByMonth, revenueEntries, shareBy, skippedIn, unpaid } from '@/lib/dashboard/business';
 import { buildFx, convert } from '@/lib/dashboard/convert';
 import { dayMonth, money, percent, signedPercent } from '@/lib/dashboard/format';
-import { type DisplayCurrency, parseCcy, parsePeriod, periodLabel, periodMonths, periodParam, todayDate, yearOptions } from '@/lib/dashboard/period';
+import { estimateYear } from '@/lib/dashboard/netRevenue';
+import { type DisplayCurrency, parseCcy, parsePeriod, periodLabel, periodMonths, periodParam, taxYearOf, todayDate, yearOptions } from '@/lib/dashboard/period';
 import { nextFiling } from '@/lib/dashboard/tax';
 import { monthTransfer, transfers } from '@/lib/dashboard/household';
 import { fetchMonthlyRates } from '@/lib/fx/history';
 import { getGoogle } from '@/lib/google/client';
 import { requireIds } from '@/lib/google/drive';
-import { syncIndex } from '@/lib/index/store';
+import { readSettings, syncIndex } from '@/lib/index/store';
 import { loadMoneyToday } from '@/lib/invest/load';
 import { currentMonth, invoiceMonth, monthLabel } from '@/lib/shared/model';
 import { findSharedId, readShared } from '@/lib/shared/store';
@@ -26,10 +27,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const g = await getGoogle();
   const now = currentMonth();
   const today = todayDate();
-  const [{ rows, failed }, shared, stocks] = await Promise.all([
-    syncIndex(g, await requireIds(g)),
+  const ids = await requireIds(g);
+  const [{ rows, failed }, shared, stocks, settings] = await Promise.all([
+    syncIndex(g, ids),
     findSharedId(g.drive).then((id) => (id ? readShared(g.sheets, id) : null)),
     loadMoneyToday(g, today),
+    readSettings(g.sheets, ids.indexId),
   ]);
   const oldest = rows.length ? rows.map(invoiceMonth).sort()[0] : null;
   const fx = buildFx(await fetchMonthlyRates(oldest ?? now, today), shared?.months ?? []);
@@ -51,6 +54,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     thisMonth: monthTransfer(shared.months, shared.lines, now, ccy),
   };
   const next = nextFiling(rows, today, fx);
+  const est = estimateYear(rows, taxYearOf(period, now), today, fx, settings);
+  const soFar = est.partial ? ' so far' : '';
 
   return (
     <div className="space-y-10">
@@ -79,7 +84,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
           label="Revenue"
           value={money(revenue.total, ccy)}
@@ -90,6 +95,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           value={open ? money(open.total, ccy) : '—'}
           warn={!!open?.rows.length}
           sub={!open ? 'shared account not imported' : open.rows.length ? <Link className="underline" href="/invoices">{plural(open.rows.length, 'invoice')}</Link> : 'all paid'}
+        />
+        <Stat
+          label={`Est. tax ${est.year}`}
+          value={money(fromEur(est.tax), ccy)}
+          sub={
+            settings.socialSecurityMonthly === 0 ? (
+              <>IRPF {money(fromEur(est.irpf), ccy)} · <Link className="underline" href="/settings">set your cuota</Link></>
+            ) : (
+              `SS ${money(fromEur(est.socialSecurity), ccy)} · IRPF ${money(fromEur(est.irpf), ccy)}${soFar}`
+            )
+          }
+        />
+        <Stat
+          label={`Net revenue ${est.year}`}
+          value={money(fromEur(est.net), ccy)}
+          good={est.net > 0}
+          warn={est.net < 0}
+          sub={est.revenue > 0 ? `${percent(est.net / est.revenue)} of ${money(fromEur(est.revenue), ccy)} kept${soFar}` : `no revenue${soFar}`}
         />
         <Stat
           label="Next filing"

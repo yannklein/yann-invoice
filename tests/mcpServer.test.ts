@@ -1,12 +1,13 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { FinanceData } from '@/lib/advisor/load';
+import { DEFAULT_SETTINGS } from '@/lib/invoice/types';
 import type { Google } from '@/lib/google/client';
 import { FX, inv } from './fixtures/dashboard';
 
 const data: FinanceData = {
   rows: [inv('a', { number: '202609001', clientName: 'Le Wagon', subtotal: 3000, total: 3420 })],
-  failed: 0, settings: { irpfRate: 0.07, defaultTerms: 'Due upon receipt' }, shared: null, fx: FX, invest: null,
+  failed: 0, settings: DEFAULT_SETTINGS, shared: null, fx: FX, invest: null,
 };
 const loadFinance = vi.fn(async () => data);
 vi.mock('@/lib/advisor/load', () => ({ loadFinance: () => loadFinance() }));
