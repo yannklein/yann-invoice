@@ -60,7 +60,7 @@ describe('renderSnapshot', () => {
   });
   it('estimates the yearly tax and net revenue', () => {
     expect(s).toContain('### Estimated net revenue (EUR, rough)');
-    expect(s).toContain('| 2026 (Jan–Oct so far) | €5,000.00 | €0.00 | €0.00 | €0.00 | €5,000.00 |');
+    expect(s).toContain('| 2026 (Jan–Oct so far) | €5,000.00 | €0.00 | €0.00 | €0.00 | €5,000.00 | €414.20 | €441.00 | -€855.20 |');
     expect(s).toContain('Social Security cuota is not set in Settings');
   });
   it('includes money today and the plan', () => {

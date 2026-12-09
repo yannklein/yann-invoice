@@ -99,14 +99,14 @@ export function renderNetRevenue(d: FinanceData, today: string): string {
   const body = [year, year - 1].map((y) => {
     const e = estimateYear(d.rows, y, today, d.fx, d.settings);
     const label = e.partial ? `${y} (Jan–${MONTHS[e.months - 1]} so far)` : String(y);
-    return [label, eurCents(e.revenue), eurCents(e.socialSecurity), eurCents(e.irpf), eurCents(e.tax), eurCents(e.net)];
+    return [label, eurCents(e.revenue), eurCents(e.socialSecurity), eurCents(e.irpf), eurCents(e.tax), eurCents(e.net), eurCents(e.withheld + e.withheldAbroad), eurCents(e.modelo130Total), eurCents(e.leftToPay)];
   });
   const s = d.settings;
   return [
     '### Estimated net revenue (EUR, rough)',
-    `Revenue = invoice subtotals (no VAT). Tax = Social Security (${eur(s.socialSecurityMonthly)}/month from Settings) + IRPF on the state and Catalonia scales, after ${eur(s.expensesPerYear)}/year of business expenses (from Settings, prorated), the 7% hard-to-justify allowance and the personal minimum; single, no other income. IRPF withheld by clients or abroad is an advance on it, not extra. Net revenue = revenue − tax (expenses not subtracted).`,
+    `Revenue = invoice subtotals (no VAT). Tax = Social Security (${eur(s.socialSecurityMonthly)}/month from Settings) + IRPF on the state and Catalonia scales, after ${eur(s.expensesPerYear)}/year of business expenses (from Settings, prorated), the 7% hard-to-justify allowance and the personal minimum; single, no other income. IRPF withheld by clients or abroad is an advance on it, not extra. Net revenue = revenue − tax (expenses not subtracted). Modelo 130 is estimated at 20% of net income since January minus IRPF withheld and earlier payments, not the amounts actually filed.`,
     s.socialSecurityMonthly === 0 ? 'Social Security cuota is not set in Settings, so it counts as 0.' : '',
-    table(['Year', 'Revenue', 'Social Security', 'IRPF', 'Total tax', 'Net revenue'], body),
+    table(['Year', 'Revenue', 'Social Security', 'IRPF', 'Total tax', 'Net revenue', 'IRPF withheld (Spain + abroad)', 'Modelo 130 (est.)', 'Left for the renta (negative = refund)'], body),
   ].filter(Boolean).join('\n');
 }
 

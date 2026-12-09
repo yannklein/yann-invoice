@@ -25,11 +25,20 @@ function onScale(scale: Scale, x: number): number {
   return tax;
 }
 
+/** Yearly IRPF on a taxable base, after the personal minimum, split by scale. Never negative. */
+export function irpfParts(base: number): { state: number; catalonia: number } {
+  const part = (sc: Scale) => roundMoney(Math.max(0, onScale(sc, base) - onScale(sc, PERSONAL_MINIMUM)), 'EUR');
+  return { state: part(STATE), catalonia: part(CATALONIA) };
+}
+
 /** Yearly IRPF (state + Catalonia) on a taxable base, after the personal minimum. Never negative. */
 export function irpfOn(base: number): number {
-  const part = (s: Scale) => Math.max(0, onScale(s, base) - onScale(s, PERSONAL_MINIMUM));
-  return roundMoney(part(STATE) + part(CATALONIA), 'EUR');
+  const { state, catalonia } = irpfParts(base);
+  return roundMoney(state + catalonia, 'EUR');
 }
+
+/** Modelo 130: each quarter pays 20% of the net income since January, minus IRPF withheld by clients and earlier payments. */
+const MODELO_130_RATE = 0.2;
 
 /** All in EUR. */
 export interface YearEstimate {
@@ -39,10 +48,27 @@ export interface YearEstimate {
   revenue: number; // invoice subtotals, no VAT
   socialSecurity: number;
   expenses: number;
+  allowance: number; // 7% hard-to-justify expenses
   taxBase: number;
+  irpfState: number;
+  irpfCatalonia: number;
   irpf: number;
   tax: number; // socialSecurity + irpf
   net: number; // revenue − tax
+  withheld: number; // IRPF withheld by Spanish clients
+  withheldAbroad: number; // tax withheld abroad (credited against the IRPF)
+  modelo130: number[]; // estimated payment per quarter reached so far
+  modelo130Total: number;
+  leftToPay: number; // irpf − withholdings − Modelo 130; negative = refund
+}
+
+/** Net income and taxable base after `months` months, from revenue so far. */
+function base(revenue: number, months: number, s: Settings) {
+  const socialSecurity = roundMoney(s.socialSecurityMonthly * months, 'EUR');
+  const expenses = roundMoney((s.expensesPerYear * months) / 12, 'EUR');
+  const net = revenue - socialSecurity - expenses;
+  const allowance = roundMoney(net > 0 ? Math.min(net * HARD_TO_JUSTIFY.rate, HARD_TO_JUSTIFY.cap) : 0, 'EUR');
+  return { socialSecurity, expenses, allowance, taxBase: roundMoney(net - allowance, 'EUR') };
 }
 
 /** A rough estimate of the year's Social Security and IRPF for an autónomo in Catalonia, from the year's invoices. */
@@ -50,13 +76,26 @@ export function estimateYear(rows: IndexRow[], year: number, today: string, fx: 
   const thisYear = Number(today.slice(0, 4));
   const months = year < thisYear ? 12 : year === thisYear ? Number(today.slice(5, 7)) : 0;
   const r = (x: number) => roundMoney(x, 'EUR');
-  const revenue = taxQuarters(rows, year, today, fx).total.base;
-  const socialSecurity = r(s.socialSecurityMonthly * months);
-  const expenses = r((s.expensesPerYear * months) / 12);
-  const net = revenue - socialSecurity - expenses;
-  const allowance = net > 0 ? Math.min(net * HARD_TO_JUSTIFY.rate, HARD_TO_JUSTIFY.cap) : 0;
-  const taxBase = r(net - allowance);
-  const irpf = irpfOn(taxBase);
+  const { quarters, total } = taxQuarters(rows, year, today, fx);
+  const revenue = total.base;
+  const { socialSecurity, expenses, allowance, taxBase } = base(revenue, months, s);
+  const { state: irpfState, catalonia: irpfCatalonia } = irpfParts(taxBase);
+  const irpf = r(irpfState + irpfCatalonia);
   const tax = r(socialSecurity + irpf);
-  return { year, months, partial: months < 12, revenue, socialSecurity, expenses, taxBase, irpf, tax, net: r(revenue - tax) };
+
+  const modelo130: number[] = [];
+  let cumRevenue = 0, cumWithheld = 0, paid = 0;
+  for (const q of quarters.slice(0, Math.ceil(months / 3))) {
+    cumRevenue += q.base;
+    cumWithheld += q.irpf;
+    const due = r(Math.max(0, base(cumRevenue, Math.min(q.q * 3, months), s).taxBase * MODELO_130_RATE - cumWithheld - paid));
+    modelo130.push(due);
+    paid += due;
+  }
+  const modelo130Total = r(paid);
+  return {
+    year, months, partial: months < 12, revenue, socialSecurity, expenses, allowance, taxBase, irpfState, irpfCatalonia, irpf, tax,
+    net: r(revenue - tax), withheld: total.irpf, withheldAbroad: total.withholding, modelo130, modelo130Total,
+    leftToPay: r(irpf - total.irpf - total.withholding - modelo130Total),
+  };
 }
