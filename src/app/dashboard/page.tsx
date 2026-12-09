@@ -16,6 +16,7 @@ import { currentMonth, invoiceMonth, monthLabel } from '@/lib/shared/model';
 import { findSharedId, readShared } from '@/lib/shared/store';
 import { RevenueChart } from './charts/RevenueChart';
 import { TransferChart } from './charts/TransferChart';
+import { TaxBreakdown } from './TaxBreakdown';
 import { sinceLabel } from '../invest/Breakdown';
 import { Empty, NotImported, Panel, Pill, ShareBars, Stat } from './ui';
 
@@ -138,6 +139,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           sub={stocks && stocks.newMoneyEur > 0 ? `${signedPct((stocks.resultEur / stocks.newMoneyEur) * 100)} on money put in ${sinceLabel(stocks)}` : undefined}
         />
       </div>
+
+      <Panel title={`Tax estimate ${est.year}${soFar} · rough`}>
+        <TaxBreakdown e={est} cuotaSet={settings.socialSecurityMonthly > 0} fmt={(eur) => money(fromEur(eur), ccy)} />
+      </Panel>
 
       <Panel title="Revenue by month">
         {revenue.series.length ? <RevenueChart data={revenue} ccy={ccy} /> : <Empty />}
